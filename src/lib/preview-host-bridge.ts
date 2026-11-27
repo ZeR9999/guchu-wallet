@@ -69,7 +69,7 @@ export function isSafeBridgePath(path: string): boolean {
 export function resolveCurrentEmbedderOrigin(): string | null {
   if (typeof window === "undefined") return null;
   const ancestorOrigin =
-    typeof location.ancestorOrigins !== "undefined" && location.ancestorOrigins.length > 0
+    typeof location.ancestorOrigins !== 'undefined' && location.ancestorOrigins.length > 0
       ? location.ancestorOrigins[0]
       : null;
   return resolveParentEmbedderOrigin(
@@ -101,6 +101,10 @@ export function installPreviewHostBridge(
     );
   };
 
+  // Floor for chrome Back: only the first install in a fresh history stack is
+  // root. Full document navigations reinstall this bridge on a deep URL; if we
+  // re-stamped that entry as root, Back would no-op while earlier in-preview
+  // history still exists. Preserve an existing tag (bfcache / SPA remount).
   try {
     const current = window.history.state;
     const alreadyTagged =
@@ -176,6 +180,8 @@ export function installPreviewHostBridge(
     });
   };
 
+  // Host re-handshake: it may have (re)mounted after our install-time
+  // announce, or asked before we hydrated. Announce again.
   const onHello = (data: unknown) => {
     if (!HelloSchema.safeParse(data).success) return;
     announce();
@@ -185,13 +191,16 @@ export function installPreviewHostBridge(
     const parsed = NavigateSchema.safeParse(data);
     if (!parsed.success) return;
     navigate(parsed.data.path);
+    // Router navigations often update location asynchronously; report after a tick.
     queueMicrotask(reportLocation);
   };
 
   const onHistory = (data: unknown) => {
     const parsed = HistorySchema.safeParse(data);
     if (!parsed.success) return;
+    // Do not history.go(-1) off the first entry — that leaves the preview.
     if (parsed.data.delta === -1 && isAtHistoryRoot()) return;
+    // Location sync comes from the popstate listener once history settles.
     window.history.go(parsed.data.delta);
   };
 
@@ -220,10 +229,12 @@ export function installPreviewHostBridge(
     reportLocation();
   };
 
+  // Same-document `#` navigations fire hashchange, not popstate / pushState.
   const onHashChange = () => {
     reportLocation();
   };
 
+  // Patch history so in-app SPA navigations sync the host address bar.
   window.history.pushState = (data, unused, url) => {
     const next =
       data && typeof data === "object"
