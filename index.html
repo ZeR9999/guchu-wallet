@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#050505" />
+<title>孤雏的钱包</title>
+<style>
+  :root {
+    --paper: #050505;
+    --sheet: #0c0c0e;
+    --wash: #161618;
+    --ink: #f4f4f2;
+    --muted: #a3a3a8;
+    --faint: #6a6a70;
+    --line: #2e2e32;
+    --expense: #b0b0b6;
+    --sans: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    --mono: "SFMono-Regular", "Cascadia Mono", ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { color-scheme: dark; }
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    color: var(--ink);
+    background-color: var(--paper);
+    background-image:
+      linear-gradient(rgb(255 255 255 / 0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(255 255 255 / 0.04) 1px, transparent 1px);
+    background-size: 28px 28px;
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.5;
+  }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; background: none; border: 0; }
+  button:disabled { cursor: default; opacity: 0.35; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .app { max-width: 36rem; margin: 0 auto; min-height: 100dvh; }
+  header {
+    position: sticky; top: 0; z-index: 5;
+    padding: calc(1rem + env(safe-area-inset-top)) 1rem 1rem;
+    border-bottom: 1px solid var(--line);
+    background: var(--paper);
+  }
+  .kicker { margin: 0; font-family: var(--mono); font-size: 12px; letter-spacing: 0.16em; color: var(--muted); }
+  h1 { margin: 0; font-size: 1.25rem; font-weight: 500; letter-spacing: -0.02em; }
+  .sub { margin: 0; font-size: 12px; color: var(--faint); }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .btn, .ghost, .quiet {
+    height: 40px; padding: 0 14px;
+    border: 1px solid var(--ink);
+    background: var(--ink); color: var(--paper);
+    font-size: 14px;
+  }
+  .ghost { background: transparent; color: var(--ink); }
+  .quiet { border-color: transparent; background: transparent; color: var(--muted); }
+  .datebar { display: grid; grid-template-columns: 40px 1fr 40px; gap: 8px; margin-top: 14px; align-items: center; }
+  .navbtn { height: 40px; border: 1px solid var(--line); }
+  .date-label { text-align: center; font-family: var(--mono); font-size: 14px; }
+  .grains { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 10px; background: var(--wash); padding: 4px; }
+  .grains button, .filters button { height: 36px; font-size: 14px; color: var(--muted); }
+  .grains button[aria-selected="true"], .filters button[aria-selected="true"] { background: var(--ink); color: var(--paper); }
+  main { padding: 1.25rem 1rem calc(5.5rem + env(safe-area-inset-bottom)); }
+  .hero { font-family: var(--mono); font-size: clamp(2rem, 8vw, 3rem); letter-spacing: -0.04em; line-height: 1.05; margin: 0; }
+  .muted { color: var(--muted); }
+  .faint { color: var(--faint); }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+  .stat { border: 1px solid var(--line); padding: 12px; }
+  .stat b { display: block; font-family: var(--mono); font-weight: 500; font-size: 1.1rem; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li button.item, .asset {
+    width: 100%; display: flex; gap: 12px; align-items: center;
+    text-align: left; padding: 12px 0; border-bottom: 1px solid var(--line);
+  }
+  .grow { min-width: 0; flex: 1; }
+  .grow span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .amt { font-family: var(--mono); font-size: 14px; white-space: nowrap; }
+  .neg { color: var(--expense); }
+  nav.tabs {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    max-width: 36rem; margin: 0 auto;
+    border-top: 1px solid var(--line);
+    background: var(--paper);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  nav.tabs button { height: 64px; font-size: 12px; color: var(--muted); border-top: 2px solid transparent; }
+  nav.tabs button[aria-current="page"] { color: var(--ink); border-top-color: var(--ink); }
+  .filters { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--wash); padding: 4px; margin: 16px 0; }
+  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 16px; }
+  .cal i, .cal button { height: 36px; display: grid; place-items: center; font-family: var(--mono); font-size: 13px; font-style: normal; color: var(--faint); }
+  .cal button { color: var(--ink); }
+  .cal button[aria-current="date"] { background: var(--ink); color: var(--paper); }
+  .overlay { position: fixed; inset: 0; background: rgb(0 0 0 / 72%); z-index: 20; }
+  .sheet {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 21;
+    width: min(100%, 36rem); margin: 0 auto;
+    max-height: 92dvh; overflow: auto;
+    background: var(--sheet); border: 1px solid var(--line); border-bottom: 0;
+    padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom));
+  }
+  .sheet h2 { margin: 0 0 4px; font-size: 1.1rem; font-weight: 500; }
+  label { display: block; margin-top: 14px; font-size: 12px; color: var(--muted); }
+  input, select {
+    width: 100%; height: 44px; margin-top: 6px;
+    padding: 0 12px; background: var(--wash); border: 1px solid var(--line);
+  }
+  input.big { height: 72px; text-align: center; font-family: var(--mono); font-size: 2rem; background: transparent; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .chips button { height: 40px; padding: 0 12px; background: var(--wash); font-size: 14px; }
+  .chips button[aria-checked="true"] { background: var(--ink); color: var(--paper); }
+  .error { color: var(--expense); font-size: 14px; }
+  .stack { display: grid; gap: 10px; margin-top: 18px; }
+  h2.sec { margin: 22px 0 0; font-size: 12px; font-weight: 400; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<script>
+const KEY = "guchu-wallet-v1";
+const END = new Date(2027, 11, 31);
+const MIN_ASSET = "1980-01-01";
+const INCOME = [["salary","工资"],["bonus","奖金"],["side","兼职"],["invest","理财"],["gift","红包"],["refund","报销"],["other-in","其他"]];
+const EXPENSE = [["food","餐饮"],["transit","交通"],["home","居住"],["shop","购物"],["fun","娱乐"],["health","医疗"],["study","学习"],["comm","通讯"],["other-out","其他"]];
+const ASSET = [["watch","腕表"],["jewelry","首饰"],["digital","数码"],["collect","收藏"],["instrument","乐器"],["bag","箱包"],["vehicle","车辆"],["property","房产"],["other-asset","其他"]];
+const WEEK = ["日","一","二","三","四","五","六"];
+const TITLES = { overview: "总览", flow: "收支", vault: "资产包" };
+
+function sod(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+const TODAY = sod(new Date());
+function iso(d) {
+  return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
+}
+function parse(s) { const [y,m,d] = s.split("-").map(Number); return new Date(y, m-1, d); }
+function addDays(d, n) { const x = new Date(d); x.setDate(x.getDate()+n); return sod(x); }
+function weekStart(d) { const x = sod(d); const day = x.getDay(); return addDays(x, day === 0 ? -6 : 1-day); }
+function weekEnd(d) { return addDays(weekStart(d), 6); }
+function monthStart(d) { return new Date(d.getFullYear(), d.getMonth(), 1); }
+function monthEnd(d) { return new Date(d.getFullYear(), d.getMonth()+1, 0); }
+function inRange(d) { return d >= TODAY && d <= END; }
+function clamp(anchor, grain) {
+  let a = sod(anchor);
+  if (grain === "day") { if (a < TODAY) a = TODAY; if (a > END) a = END; }
+  else if (grain === "week") { if (weekEnd(a) < TODAY) a = TODAY; if (weekStart(a) > END) a = END; }
+  else { if (monthEnd(a) < TODAY) a = TODAY; if (monthStart(a) > END) a = END; }
+  return a;
+}
+function shift(anchor, grain, dir) {
+  let next;
+  if (grain === "day") next = addDays(anchor, dir);
+  else if (grain === "week") next = addDays(anchor, dir * 7);
+  else next = new Date(anchor.getFullYear(), anchor.getMonth()+dir, Math.min(anchor.getDate(), 28));
+  return clamp(next, grain);
+}
+function periodLabel(anchor, grain) {
+  if (grain === "day") return anchor.getFullYear() + "年" + (anchor.getMonth()+1) + "月" + anchor.getDate() + "日 周" + WEEK[anchor.getDay()];
+  if (grain === "week") {
+    const s = weekStart(anchor), e = weekEnd(anchor);
+    return (s.getMonth()+1) + "月" + s.getDate() + "日 – " + (e.getMonth()+1) + "月" + e.getDate() + "日";
+  }
+  return anchor.getFullYear() + "年" + (anchor.getMonth()+1) + "月";
+}
+function covers(date, anchor, grain) {
+  const d = parse(date);
+  if (grain === "day") return iso(d) === iso(anchor);
+  if (grain === "week") return d >= weekStart(anchor) && d <= weekEnd(anchor);
+  return d >= monthStart(anchor) && d <= monthEnd(anchor);
+}
+function yuan(cents, sign) {
+  const n = Math.abs(cents) / 100;
+  const text = n.toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const mark = cents < 0 ? "−" : (sign && cents > 0 ? "+" : "");
+  return mark + "¥" + text;
+}
+function parseYuan(raw, allowZero) {
+  const text = String(raw).trim().replace(/,/g, "");
+  if (!/^\d+(\.\d{1,2})?$/.test(text)) return null;
+  const cents = Math.round(Number(text) * 100);
+  if (!Number.isFinite(cents) || cents < 0 || (!allowZero && cents === 0)) return null;
+  return cents;
+}
+function esc(s) {
+  return String(s).replace(/[\u0026<>"']/g, (c) => ({
+    "\u0026": "\u0026amp;",
+    "<": "\u0026lt;",
+    ">": "\u0026gt;",
+    '"': "\u0026quot;",
+    "'": "\u0026#39;"
+  }[c]));
+}
+function labelOf(id) {
+  const all = [...INCOME, ...EXPENSE, ...ASSET];
+  const hit = all.find((item) => item[0] === id);
+  return hit ? hit[1] : "其他";
+}
+function uid() { return Math.random().toString(36).slice(2, 10) + Date.now().toString(36); }
+
+let state = load();
+let sheet = null;
+
+function load() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY) || "{}");
+    return {
+      openingCash: Number.isFinite(raw.openingCash) ? raw.openingCash : 0,
+      txs: Array.isArray(raw.txs) ? raw.txs : [],
+      assets: Array.isArray(raw.assets) ? raw.assets : [],
+      grain: raw.grain === "week" || raw.grain === "month" ? raw.grain : "day",
+      anchor: clamp(raw.anchor ? parse(raw.anchor) : TODAY, raw.grain || "day"),
+      tab: raw.tab === "flow" || raw.tab === "vault" ? raw.tab : "overview",
+    };
+  } catch { return { openingCash: 0, txs: [], assets: [], grain: "day", anchor: TODAY, tab: "overview" }; }
+}
+function save() {
+  localStorage.setItem(KEY, JSON.stringify({
+    openingCash: state.openingCash,
+    txs: state.txs,
+    assets: state.assets,
+    grain: state.grain,
+    anchor: iso(state.anchor),
+    tab: state.tab,
+  }));
+}
+function sumKind(list, kind) { return list.reduce((n, tx) => n + (tx.kind === kind ? tx.amount : 0), 0); }
+function cash() { return state.openingCash + sumKind(state.txs, "income") - sumKind(state.txs, "expense"); }
+function assetTotal() { return state.assets.reduce((n, a) => n + a.value, 0); }
+function periodTxs() {
+  return state.txs
+    .filter((tx) => covers(tx.date, state.anchor, state.grain))
+    .slice()
+    .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+}
+
+function render() {
+  const open = true;
+  const atStart = iso(shift(state.anchor, state.grain, -1)) === iso(state.anchor);
+  const atEnd = iso(shift(state.anchor, state.grain, 1)) === iso(state.anchor);
+  const period = periodTxs();
+  const income = sumKind(period, "income");
+  const expense = sumKind(period, "expense");
+  document.getElementById("app").innerHTML = `
+    <header>
+      <div class="row">
+        <div>
+          <p class="kicker">01 / WALLET</p>
+          <h1>孤雏的钱包</h1>
+          <p class="sub">${TITLES[state.tab]} · 今天至 2027 年末</p>
+        </div>
+        <button class="btn" id="primary">${state.tab === "vault" ? "添加物品" : "记一笔"}</button>
+      </div>
+      <div class="datebar">
+        <button class="navbtn" id="prev" ${atStart ? "disabled" : ""} aria-label="上一段">←</button>
+        <div class="date-label">${esc(periodLabel(state.anchor, state.grain))}</div>
+        <button class="navbtn" id="next" ${atEnd ? "disabled" : ""} aria-label="下一段">→</button>
+      </div>
+      <div class="grains" role="tablist">
+        ${[["day","日"],["week","周"],["month","月"]].map(([id, name]) => `<button type="button" data-grain="${id}" aria-selected="${state.grain===id}">${name}</button>`).join("")}
+      </div>
+    </header>
+    <main>${state.tab === "overview" ? viewOverview(income, expense, period) : state.tab === "flow" ? viewFlow(income, expense, period) : viewVault()}</main>
+    <nav class="tabs" aria-label="主导航">
+      ${[["overview","总览"],["flow","收支"],["vault","资产"]].map(([id, name]) => `<button type="button" data-tab="${id}" aria-current="${state.tab===id?"page":"false"}">${name}</button>`).join("")}
+    </nav>
+    ${sheet ? sheetHtml() : ""}
+  `;
+  bind();
+}
+
+function viewOverview(income, expense, period) {
+  const net = cash() + assetTotal();
+  return `
+    <p class="faint" style="margin:0 0 6px">净资产</p>
+    <p class="hero">${yuan(net)}</p>
+    <p class="muted" style="margin:8px 0 0">现金 ${yuan(cash())} · 物品 ${yuan(assetTotal())}</p>
+    <div class="stats">
+      <div class="stat"><span class="faint">这段收入</span><b>${yuan(income)}</b></div>
+      <div class="stat"><span class="faint">这段支出</span><b class="neg">${yuan(expense)}</b></div>
+    </div>
+    ${calendar()}
+    <h2 class="sec">这段账目 · ${period.length} 笔</h2>
+    ${period.length ? listTx(period.slice(0, 8)) : `<p class="muted">还没有记录。收入和支出都记在具体的一天上。</p>`}
+  `;
+}
+function calendar() {
+  const start = monthStart(state.anchor);
+  const lead = (start.getDay() + 6) % 7;
+  const days = monthEnd(state.anchor).getDate();
+  let cells = WEEK.map((w) => `<i>${w}</i>`).join("");
+  for (let i = 0; i < lead; i++) cells += "<i></i>";
+  for (let day = 1; day <= days; day++) {
+    const date = new Date(state.anchor.getFullYear(), state.anchor.getMonth(), day);
+    const ok = inRange(date);
+    const current = iso(date) === iso(state.anchor) && state.grain === "day";
+    cells += ok
+      ? `<button type="button" data-day="${iso(date)}" aria-current="${current ? "date" : "false"}">${day}</button>`
+      : `<i>${day}</i>`;
+  }
+  return `<div class="cal" aria-label="日历">${cells}</div>`;
+}
+function viewFlow(income, expense, period) {
+  const filter = sheet && sheet.filter ? sheet.filter : (state.filter || "all");
+  const visible = filter === "all" ? period : period.filter((tx) => tx.kind === filter);
+  return `
+    <div class="actions">
+      <button class="ghost" id="add-in">记收入</button>
+      <button class="ghost" id="add-out">记支出</button>
+    </div>
+    <p class="muted">收入 ${yuan(income)} · 支出 ${yuan(expense)} · ${period.length} 笔</p>
+    <div class="filters" role="tablist">
+      ${[["all","全部"],["income","收入"],["expense","支出"]].map(([id, name]) => `<button type="button" data-filter="${id}" aria-selected="${filter===id}">${name}</button>`).join("")}
+    </div>
+    ${visible.length ? listTx(visible) : `<p class="muted">${period.length ? "没有这类记录" : "这段时间没有收支"}</p>`}
+  `;
+}
+function listTx(list) {
+  return `<ul>${list.map((tx) => `
+    <li><button class="item" data-tx="${esc(tx.id)}">
+      <span class="grow"><span>${esc(tx.note || labelOf(tx.category))}</span>${tx.note ? `<span class="faint">${esc(labelOf(tx.category))}</span>` : ""}</span>
+      <span class="amt ${tx.kind==="expense"?"neg":""}">${yuan(tx.kind==="income"?tx.amount:-tx.amount, true)}</span>
+    </button></li>`).join("")}</ul>`;
+}
+function viewVault() {
+  const items = state.assets.slice().sort((a, b) => b.value - a.value);
+  return `
+    <p class="faint" style="margin:0 0 6px">资产包</p>
+    <p class="hero">${yuan(assetTotal())}</p>
+    <p class="muted">估值计入净资产，不会自动记成收入或支出。</p>
+    <button class="quiet" id="cash" style="padding-left:0">起始现金 ${yuan(state.openingCash)} · 修改</button>
+    ${items.length ? `<ul>${items.map((a) => `
+      <li><button class="item" data-asset="${esc(a.id)}">
+        <span class="grow"><span>${esc(a.name)}</span><span class="faint">${esc(labelOf(a.category))} · ${esc(a.acquiredOn)}</span></span>
+        <span class="amt">${yuan(a.value)}</span>
+      </button></li>`).join("")}</ul>` : `<p class="muted">资产包是空的。把表、首饰、数码这些贵重物品加进来。</p>`}
+  `;
+}
+
+function sheetHtml() {
+  if (sheet.type === "tx") return formTx();
+  if (sheet.type === "asset") return formAsset();
+  return formCash();
+}
+function chips(list, value) {
+  return `<div class="chips" role="radiogroup">${list.map(([id, name]) => `<button type="button" data-cat="${id}" role="radio" aria-checked="${id===value}">${name}</button>`).join("")}</div>`;
+}
+function formTx() {
+  const d = sheet;
+  return `<div class="overlay" id="close"></div><form class="sheet" id="form">
+    <h2>${d.id ? "编辑一笔" : "记一笔"}</h2>
+    <p class="muted" style="margin:0">日期从今天到 2027 年 12 月 31 日。</p>
+    <div class="grains" style="margin-top:14px">
+      <button type="button" data-kind="income" aria-selected="${d.kind==="income"}">收入</button>
+      <button type="button" data-kind="expense" aria-selected="${d.kind==="expense"}">支出</button>
+    </div>
+    <label>金额<input class="big" id="amount" inputmode="decimal" value="${esc(d.amount)}" placeholder="0.00" /></label>
+    <label>类别${chips(d.kind==="income"?INCOME:EXPENSE, d.category)}</label>
+    <label>日期<input id="date" type="date" min="${iso(TODAY)}" max="2027-12-31" value="${esc(d.date)}" required /></label>
+    <label>备注，可以不填<input id="note" maxlength="80" value="${esc(d.note)}" placeholder="例如 午饭、十一月工资" /></label>
+    ${d.error ? `<p class="error">${esc(d.error)}</p>` : ""}
+    <div class="stack">
+      <button class="btn" type="submit">保存</button>
+      ${d.id ? `<button class="quiet" type="button" id="remove">${d.confirm ? "确认删除" : "删除这笔"}</button>` : ""}
+      <button class="quiet" type="button" id="cancel">取消</button>
+    </div>
+  </form>`;
+}
+function formAsset() {
+  const d = sheet;
+  return `<div class="overlay" id="close"></div><form class="sheet" id="form">
+    <h2>${d.id ? "编辑物品" : "添加物品"}</h2>
+    <p class="muted" style="margin:0">估值计入净资产。</p>
+    <label>名称<input id="name" maxlength="40" value="${esc(d.name)}" placeholder="例如 机械表" /></label>
+    <label>类别${chips(ASSET, d.category)}</label>
+    <label>估值<input id="amount" inputmode="decimal" value="${esc(d.amount)}" placeholder="0.00" /></label>
+    <label>购入日期<input id="date" type="date" min="${MIN_ASSET}" max="2027-12-31" value="${esc(d.date)}" required /></label>
+    <label>备注，可以不填<input id="note" maxlength="80" value="${esc(d.note)}" /></label>
+    ${d.error ? `<p class="error">${esc(d.error)}</p>` : ""}
+    <div class="stack">
+      <button class="btn" type="submit">保存</button>
+      ${d.id ? `<button class="quiet" type="button" id="remove">${d.confirm ? "确认删除" : "从资产包移除"}</button>` : ""}
+      <button class="quiet" type="button" id="cancel">取消</button>
+    </div>
+  </form>`;
+}
+function formCash() {
+  const d = sheet;
+  return `<div class="overlay" id="close"></div><form class="sheet" id="form">
+    <h2>起始现金</h2>
+    <p class="muted" style="margin:0">账面现金 = 起始现金 + 全部收入 − 全部支出。</p>
+    <label>金额<input class="big" id="amount" inputmode="decimal" value="${esc(d.amount)}" /></label>
+    ${d.error ? `<p class="error">${esc(d.error)}</p>` : ""}
+    <div class="stack">
+      <button class="btn" type="submit">保存</button>
+      <button class="quiet" type="button" id="cancel">取消</button>
+    </div>
+  </form>`;
+}
+
+function centsToInput(cents) { return (cents / 100).toFixed(2); }
+function openTx(kind, id) {
+  const tx = id ? state.txs.find((item) => item.id === id) : null;
+  sheet = {
+    type: "tx",
+    id: tx ? tx.id : null,
+    kind: tx ? tx.kind : kind,
+    amount: tx ? centsToInput(tx.amount) : "",
+    category: tx ? tx.category : (kind === "income" ? INCOME[0][0] : EXPENSE[0][0]),
+    date: tx ? tx.date : iso(inRange(state.anchor) ? state.anchor : TODAY),
+    note: tx ? tx.note : "",
+    error: "",
+    confirm: false,
+  };
+  render();
+}
+function openAsset(id) {
+  const asset = id ? state.assets.find((item) => item.id === id) : null;
+  sheet = {
+    type: "asset",
+    id: asset ? asset.id : null,
+    name: asset ? asset.name : "",
+    category: asset ? asset.category : ASSET[0][0],
+    amount: asset ? centsToInput(asset.value) : "",
+    date: asset ? asset.acquiredOn : iso(TODAY),
+    note: asset ? asset.note : "",
+    error: "",
+    confirm: false,
+  };
+  render();
+}
+function openCash() {
+  sheet = { type: "cash", amount: centsToInput(state.openingCash), error: "" };
+  render();
+}
+
+function bind() {
+  const q = (sel) => document.querySelector(sel);
+  q("#prev").onclick = () => { state.anchor = shift(state.anchor, state.grain, -1); save(); render(); };
+  q("#next").onclick = () => { state.anchor = shift(state.anchor, state.grain, 1); save(); render(); };
+  document.querySelectorAll("[data-grain]").forEach((btn) => btn.onclick = () => {
+    state.grain = btn.dataset.grain;
+    state.anchor = clamp(state.anchor, state.grain);
+    save(); render();
+  });
+  document.querySelectorAll("[data-tab]").forEach((btn) => btn.onclick = () => { state.tab = btn.dataset.tab; save(); render(); });
+  document.querySelectorAll("[data-day]").forEach((btn) => btn.onclick = () => {
+    state.grain = "day";
+    state.anchor = parse(btn.dataset.day);
+    save(); render();
+  });
+  document.querySelectorAll("[data-tx]").forEach((btn) => btn.onclick = () => openTx("expense", btn.dataset.tx));
+  document.querySelectorAll("[data-asset]").forEach((btn) => btn.onclick = () => openAsset(btn.dataset.asset));
+  document.querySelectorAll("[data-filter]").forEach((btn) => btn.onclick = () => { state.filter = btn.dataset.filter; render(); });
+  const primary = q("#primary");
+  if (primary) primary.onclick = () => state.tab === "vault" ? openAsset() : openTx("expense");
+  const addIn = q("#add-in"); if (addIn) addIn.onclick = () => openTx("income");
+  const addOut = q("#add-out"); if (addOut) addOut.onclick = () => openTx("expense");
+  const cashBtn = q("#cash"); if (cashBtn) cashBtn.onclick = openCash;
+  if (!sheet) return;
+  const cancel = q("#cancel"); if (cancel) cancel.onclick = () => { sheet = null; render(); };
+  const close = q("#close"); if (close) close.onclick = () => { sheet = null; render(); };
+  document.querySelectorAll("[data-kind]").forEach((btn) => btn.onclick = () => {
+    readForm();
+    sheet.kind = btn.dataset.kind;
+    const list = sheet.kind === "income" ? INCOME : EXPENSE;
+    if (!list.some((item) => item[0] === sheet.category)) sheet.category = list[0][0];
+    render();
+  });
+  document.querySelectorAll("[data-cat]").forEach((btn) => btn.onclick = () => { readForm(); sheet.category = btn.dataset.cat; render(); });
+  const remove = q("#remove");
+  if (remove) remove.onclick = () => {
+    if (!sheet.confirm) { readForm(); sheet.confirm = true; render(); return; }
+    if (sheet.type === "tx") state.txs = state.txs.filter((tx) => tx.id !== sheet.id);
+    else state.assets = state.assets.filter((a) => a.id !== sheet.id);
+    sheet = null; save(); render();
+  };
+  q("#form").onsubmit = (event) => { event.preventDefault(); readForm(); commit(); };
+}
+
+function readForm() {
+  if (!sheet) return;
+  const amount = document.getElementById("amount");
+  const date = document.getElementById("date");
+  const note = document.getElementById("note");
+  const name = document.getElementById("name");
+  if (amount) sheet.amount = amount.value;
+  if (date) sheet.date = date.value;
+  if (note) sheet.note = note.value;
+  if (name) sheet.name = name.value;
+}
+function commit() {
+  if (sheet.type === "cash") {
+    const cents = parseYuan(sheet.amount, true);
+    if (cents === null) { sheet.error = "请输入 0 或更大的金额，最多两位小数。"; render(); return; }
+    state.openingCash = cents; sheet = null; save(); render(); return;
+  }
+  if (sheet.type === "asset") {
+    const name = sheet.name.trim().slice(0, 40);
+    if (!name) { sheet.error = "先写上物品名称。"; render(); return; }
+    const cents = parseYuan(sheet.amount, false);
+    if (cents === null) { sheet.error = "估值要大于 0，最多两位小数。"; render(); return; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(sheet.date) || sheet.date < MIN_ASSET || sheet.date > "2027-12-31") {
+      sheet.error = "购入日期要在 1980 年和 2027 年末之间。"; render(); return;
+    }
+    const input = { id: sheet.id || uid(), name, category: sheet.category, value: cents, acquiredOn: sheet.date, note: sheet.note.trim().slice(0, 80) };
+    if (sheet.id) state.assets = state.assets.map((a) => a.id === sheet.id ? input : a);
+    else state.assets.push(input);
+    sheet = null; save(); render(); return;
+  }
+  const cents = parseYuan(sheet.amount, false);
+  if (cents === null) { sheet.error = "金额要大于 0，最多两位小数。"; render(); return; }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(sheet.date) || !inRange(parse(sheet.date))) {
+    sheet.error = "日期要在今天和 2027 年 12 月 31 日之间。"; render(); return;
+  }
+  const input = { id: sheet.id || uid(), kind: sheet.kind, amount: cents, category: sheet.category, note: sheet.note.trim().slice(0, 80), date: sheet.date };
+  if (sheet.id) state.txs = state.txs.map((tx) => tx.id === sheet.id ? input : tx);
+  else state.txs.push(input);
+  sheet = null; save(); render();
+}
+
+render();
+</script>
+</body>
+</html>
